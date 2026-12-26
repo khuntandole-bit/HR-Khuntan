@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   // เปลี่ยนเลขนี้ทุกครั้งที่อัปเดตไฟล์ เพื่อให้มือถือโหลดไฟล์ใหม่ (ไม่ใช้ไฟล์เก่าที่จำไว้)
-  const APP_VERSION = '20261226a';
+  const APP_VERSION = '20261226b';
   const CFG = Object.assign({ FIREBASE: null, ORG_NAME: 'หน่วยงาน', APP_TITLE: 'ระบบงานบุคลากร', LOGO: 'logo.png', CREDIT: '' }, window.APP_CONFIG || {});
   const loginLogo = () => CFG.LOGO ? `<img class="login-logo" src="${esc(CFG.LOGO)}" alt="โลโก้ ${esc(CFG.ORG_NAME)}" onerror="this.remove()">` : '';
   const loginCredit = () => CFG.CREDIT ? `<p class="login-credit">${esc(CFG.CREDIT)}</p>` : '';
@@ -637,7 +637,7 @@
   const GROUPS = [
     { t: 'ข้อมูลทั่วไป', f: [['prefix', 'คำนำหน้า'], ['firstName', 'ชื่อ', { lock: 1 }], ['lastName', 'นามสกุล', { lock: 1 }], ['position', 'ตำแหน่ง', { lock: 1 }], ['citizenId', 'เลขประจำตัวประชาชน', { lock: 1 }], ['birth', 'วันเดือนปีเกิด', { type: 'birth' }], ['phone', 'เบอร์โทรศัพท์', { type: 'tel' }], ['email', 'อีเมล', { type: 'email' }], ['address', 'ที่อยู่', { type: 'textarea', wide: 1 }]] },
     { t: 'การศึกษา', f: [['education', 'วุฒิการศึกษา'], ['major', 'วิชาเอก']] },
-    { t: 'ลูกเสือและยุวกาชาด', f: [['scoutQual', 'วุฒิทางลูกเสือ'], ['scoutType', 'ประเภทลูกเสือ'], ['scoutPosition', 'ตำแหน่งทางลูกเสือ'], ['scoutFee', 'การจ่ายค่าธรรมเนียมลูกเสือ'], ['redCrossQual', 'วุฒิทางยุวกาชาด', { wide: 1 }], ['redCrossDate', 'วันที่ผ่านการอบรมวิทยากรยุวกาชาด']] },
+    { t: 'ลูกเสือและยุวกาชาด', f: [['scoutQual', 'วุฒิทางลูกเสือ'], ['scoutType', 'ประเภทลูกเสือ'], ['scoutPosition', 'ตำแหน่งทางลูกเสือ'], ['scoutFee', 'วันที่ผ่านอบรมลูกเสือ'], ['redCrossQual', 'วุฒิทางยุวกาชาด', { wide: 1 }], ['redCrossDate', 'วันที่ผ่านการอบรมวิทยากรยุวกาชาด']] },
     { t: 'เงินเดือนและเครื่องราชอิสริยาภรณ์', f: [['salary', 'เงินเดือน', { lock: 1, type: 'money' }], ['insignia', 'เครื่องราชอิสริยาภรณ์']] }
   ];
   const ADMIN_ONLY = [['role', 'สิทธิ์การใช้งาน', { type: 'role' }]];
@@ -1200,7 +1200,7 @@
     ['phone', ['เบอร์โทรศัพท์', 'เบอร์โทร', 'โทรศัพท์', 'phone']], ['email', ['อีเมล', 'อีเมล์', 'email']], ['address', ['ที่อยู่', 'address']],
     ['education', ['วุฒิการศึกษา', 'วุฒิ', 'education']], ['major', ['วิชาเอก', 'major']],
     ['scoutQual', ['วุฒิทางลูกเสือ', 'scoutqual']], ['scoutType', ['ประเภทลูกเสือ', 'scouttype']], ['scoutPosition', ['ตำแหน่งทางลูกเสือ', 'scoutposition']],
-    ['scoutFee', ['การจ่ายค่าธรรมเนียมลูกเสือ', 'ค่าธรรมเนียมลูกเสือ', 'scoutfee']], ['redCrossQual', ['วุฒิทางยุวกาชาด', 'redcrossqual']],
+    ['scoutFee', ['วันที่ผ่านอบรมลูกเสือ', 'วันที่ผ่านการอบรมลูกเสือ', 'วันที่อบรมลูกเสือ', 'การจ่ายค่าธรรมเนียมลูกเสือ', 'ค่าธรรมเนียมลูกเสือ', 'scoutfee']], ['redCrossQual', ['วุฒิทางยุวกาชาด', 'redcrossqual']],
     ['redCrossDate', ['วันที่ผ่านการอบรมวิทยากรยุวกาชาด', 'วันที่อบรมยุวกาชาด', 'redcrossdate']], ['salary', ['เงินเดือน', 'salary']],
     ['insignia', ['เครื่องราชอิสริยาภรณ์', 'เครื่องราชฯ', 'insignia']], ['role', ['สิทธิ์การใช้งาน', 'สิทธิ์', 'role']],
     ['startYear', ['เริ่มปฏิบัติงานปีงบประมาณ', 'เริ่มปีงบประมาณ', 'startyear']]
@@ -2326,7 +2326,7 @@
         { id: 'P3', year: '2570', name: 'โครงการอบรมการจัดการเรียนรู้ด้วยเทคโนโลยีดิจิทัล' }
       ],
       staff: [
-        { id: 'S001', prefix: 'นาย', firstName: 'สมชาย', lastName: 'ใจดี (ตัวอย่าง)', position: 'ครู กศน.ตำบล', citizenId: '0000000000001', address: '12 ม.3 ต.ตัวอย่าง อ.ตัวอย่าง จ.เชียงราย', phone: '0811111111', birthDay: '5', birthMonth: '6', birthYear: '2530', email: 'somchai@example.com', education: 'ปริญญาตรี', major: 'สังคมศึกษา', scoutQual: 'B.T.C', scoutType: 'วิสามัญ', scoutPosition: 'ผู้กำกับ', scoutFee: 'ตลอดชีพ', redCrossQual: 'วิทยากรยุวกาชาด', redCrossDate: '15-18 มีนาคม 2564', salary: '21000', insignia: '', role: '' },
+        { id: 'S001', prefix: 'นาย', firstName: 'สมชาย', lastName: 'ใจดี (ตัวอย่าง)', position: 'ครู กศน.ตำบล', citizenId: '0000000000001', address: '12 ม.3 ต.ตัวอย่าง อ.ตัวอย่าง จ.เชียงราย', phone: '0811111111', birthDay: '5', birthMonth: '6', birthYear: '2530', email: 'somchai@example.com', education: 'ปริญญาตรี', major: 'สังคมศึกษา', scoutQual: 'B.T.C', scoutType: 'วิสามัญ', scoutPosition: 'ผู้กำกับ', scoutFee: '1-7 พฤษภาคม 2560', redCrossQual: 'วิทยากรยุวกาชาด', redCrossDate: '15-18 มีนาคม 2564', salary: '21000', insignia: '', role: '' },
         { id: 'S002', prefix: 'นางสาว', firstName: 'มาลี', lastName: 'ศรีสุข (ตัวอย่าง)', position: 'ครูผู้ช่วย', citizenId: '0000000000002', address: '45 ม.7 ต.ตัวอย่าง อ.ตัวอย่าง จ.เชียงราย', phone: '0822222222', birthDay: '21', birthMonth: '10', birthYear: '2535', email: 'malee@example.com', education: 'ปริญญาโท', major: 'การบริหารการศึกษา', salary: '24500', role: '' },
         { id: 'S003', prefix: 'นาง', firstName: 'วรรณา', lastName: 'บุญมา (ตัวอย่าง)', position: 'ครู กศน.ตำบล', citizenId: '0000000000003', address: '9 ม.1 ต.ตัวอย่าง อ.ตัวอย่าง จ.เชียงราย', phone: '0833333333', birthDay: '2', birthMonth: '1', birthYear: '2522', email: '', education: 'ปริญญาตรี', major: 'การศึกษานอกระบบ', salary: '31000', insignia: 'จ.ม.', role: '' }
       ].map(s => Object.assign({ pw: '', pwChanged: false }, s)),
