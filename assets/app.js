@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   // เปลี่ยนเลขนี้ทุกครั้งที่อัปเดตไฟล์ เพื่อให้มือถือโหลดไฟล์ใหม่ (ไม่ใช้ไฟล์เก่าที่จำไว้)
-  const APP_VERSION = '20261222b';
+  const APP_VERSION = '20261226a';
   const CFG = Object.assign({ FIREBASE: null, ORG_NAME: 'หน่วยงาน', APP_TITLE: 'ระบบงานบุคลากร', LOGO: 'logo.png', CREDIT: '' }, window.APP_CONFIG || {});
   const loginLogo = () => CFG.LOGO ? `<img class="login-logo" src="${esc(CFG.LOGO)}" alt="โลโก้ ${esc(CFG.ORG_NAME)}" onerror="this.remove()">` : '';
   const loginCredit = () => CFG.CREDIT ? `<p class="login-credit">${esc(CFG.CREDIT)}</p>` : '';
@@ -1153,7 +1153,7 @@
 
   async function viewStaff(v) {
     v.innerHTML = `<div class="page-head"><div class="grow"><h1>ข้อมูลบุคลากร</h1><div class="muted small" id="st-count"></div></div>
-      <div class="actions"><button class="btn" id="st-pdf">ดู PDF</button><button class="btn accent" id="st-add">+ เพิ่มบุคลากร</button></div></div>
+      <div class="actions"><a class="btn" href="assets/staff_template.xlsx" download="แบบฟอร์มนำเข้าบุคลากร.xlsx">แบบฟอร์ม Excel</a><label class="btn" for="st-xls">นำเข้าจาก Excel</label><input type="file" id="st-xls" accept=".xlsx,.xls,.csv" hidden><button class="btn" id="st-pdf">ดู PDF</button><button class="btn accent" id="st-add">+ เพิ่มบุคลากร</button></div></div>
       <div class="toolbar"><label class="field" style="max-width:260px"><span>ปีงบประมาณ</span>${yearSelect('st-fy', S.fy, true)}</label>
         <label class="field"><span>ค้นหา</span><input type="text" id="st-q" placeholder="ชื่อ นามสกุล วุฒิ วิชาเอก เบอร์โทร"></label></div>
       <div class="table-wrap"><table><thead><tr><th>#</th><th>ชื่อ-สกุล</th><th>วุฒิ / วิชาเอก</th><th>เบอร์โทร</th><th>อายุ</th><th>เงินเดือน</th><th>รหัสผ่าน</th></tr></thead><tbody id="st-body"></tbody></table></div>`;
@@ -1174,8 +1174,116 @@
     };
     $('#st-q').oninput = draw; $('#st-fy').onchange = e => { if (e.target.value) S.fy = e.target.value; draw(); }; draw();
     $('#st-add').onclick = () => editProfile({}, true, () => viewStaff(v));
+    $('#st-xls').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importExcel(f, staff, () => { S.cache = {}; viewStaff(v); }); };
     $('#st-pdf').onclick = () => {
       reportStaffList(shownList());
+    };
+  }
+
+  /* ---------- นำเข้าบุคลากรจากไฟล์ Excel ---------- */
+  const XLSX_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+  let xlsxP = null;
+  function loadXlsx() {
+    if (window.XLSX) return Promise.resolve();
+    if (!xlsxP) xlsxP = new Promise((res, rej) => {
+      const sc = document.createElement('script'); sc.src = XLSX_SRC; sc.onload = res;
+      sc.onerror = () => { xlsxP = null; rej(new Error('โหลดตัวอ่านไฟล์ Excel ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่')); };
+      document.head.appendChild(sc);
+    });
+    return xlsxP;
+  }
+  // หัวคอลัมน์ในไฟล์ → ช่องข้อมูล (เทียบแบบตัดช่องว่าง วงเล็บ และเครื่องหมาย *)
+  const XL_COLS = [
+    ['id', ['รหัสบุคลากร', 'รหัส', 'id']], ['prefix', ['คำนำหน้าชื่อ', 'คำนำหน้า', 'prefix']], ['firstName', ['ชื่อ', 'firstname']], ['lastName', ['นามสกุล', 'สกุล', 'lastname']],
+    ['position', ['ตำแหน่ง', 'position']], ['citizenId', ['เลขประจำตัวประชาชน', 'เลขบัตรประชาชน', 'citizenid']],
+    ['birthDay', ['วันเกิด', 'วันที่เกิด', 'birthday']], ['birthMonth', ['เดือนเกิด', 'birthmonth']], ['birthYear', ['ปีเกิด', 'ปีเกิดพ.ศ.', 'birthyear']],
+    ['phone', ['เบอร์โทรศัพท์', 'เบอร์โทร', 'โทรศัพท์', 'phone']], ['email', ['อีเมล', 'อีเมล์', 'email']], ['address', ['ที่อยู่', 'address']],
+    ['education', ['วุฒิการศึกษา', 'วุฒิ', 'education']], ['major', ['วิชาเอก', 'major']],
+    ['scoutQual', ['วุฒิทางลูกเสือ', 'scoutqual']], ['scoutType', ['ประเภทลูกเสือ', 'scouttype']], ['scoutPosition', ['ตำแหน่งทางลูกเสือ', 'scoutposition']],
+    ['scoutFee', ['การจ่ายค่าธรรมเนียมลูกเสือ', 'ค่าธรรมเนียมลูกเสือ', 'scoutfee']], ['redCrossQual', ['วุฒิทางยุวกาชาด', 'redcrossqual']],
+    ['redCrossDate', ['วันที่ผ่านการอบรมวิทยากรยุวกาชาด', 'วันที่อบรมยุวกาชาด', 'redcrossdate']], ['salary', ['เงินเดือน', 'salary']],
+    ['insignia', ['เครื่องราชอิสริยาภรณ์', 'เครื่องราชฯ', 'insignia']], ['role', ['สิทธิ์การใช้งาน', 'สิทธิ์', 'role']],
+    ['startYear', ['เริ่มปฏิบัติงานปีงบประมาณ', 'เริ่มปีงบประมาณ', 'startyear']]
+  ];
+  const xlKey = h => String(h || '').replace(/\(.*?\)|\*|\s/g, '').toLowerCase();
+  const XL_MAP = new Map(); XL_COLS.forEach(([k, al]) => al.forEach(a => XL_MAP.set(xlKey(a), k)));
+  const digits = x => String(x).replace(/\D/g, '');
+  function xlCell(v) {
+    if (v instanceof Date) return `${v.getDate()} ${TH_M[v.getMonth()]} ${v.getFullYear() + (v.getFullYear() < 2400 ? 543 : 0)}`;
+    if (typeof v === 'number') return Number.isInteger(v) ? v.toFixed(0) : String(v);
+    return String(v ?? '').trim();
+  }
+  // แปลงค่าจากไฟล์ให้ตรงรูปแบบที่ระบบเก็บ คืน [ค่า, ข้อความเตือน]
+  function xlNorm(k, v) {
+    if (v === '') return [''];
+    if (k === 'phone') { let d = digits(v); if (d.length === 9 && d[0] !== '0') d = '0' + d; return [d, d.length === 10 ? '' : 'เบอร์โทรไม่ครบ 10 หลัก']; }
+    if (k === 'citizenId') { const d = digits(v); return [d, d.length === 13 ? '' : 'เลขประจำตัวประชาชนไม่ครบ 13 หลัก']; }
+    if (k === 'salary') return [String(v).replace(/[,\s]|บาท/g, '')];
+    if (k === 'birthDay') { if (v === '-') return ['-']; const n = Number(digits(v)); return n >= 1 && n <= 31 ? [String(n)] : ['', 'วันเกิดไม่ถูกต้อง']; }
+    if (k === 'birthMonth') {
+      if (v === '-') return ['-'];
+      const n = Number(v); if (n >= 1 && n <= 12) return [String(n)];
+      const t = String(v).replace(/\s/g, ''); const i = TH_M.findIndex((m, j) => m === t || TH_MS[j] === t || TH_MS[j].replace(/\./g, '') === t.replace(/\./g, ''));
+      return i >= 0 ? [String(i + 1)] : ['', 'เดือนเกิดไม่ถูกต้อง'];
+    }
+    if (k === 'birthYear' || k === 'startYear') { let n = Number(digits(v)); if (n > 1900 && n < 2400) n += 543; return n >= 2400 && n < 2700 ? [String(n)] : ['', (k === 'birthYear' ? 'ปีเกิด' : 'ปีงบประมาณที่เริ่ม') + 'ไม่ถูกต้อง']; }
+    if (k === 'role') return [/ผู้บริหาร|ผอ|admin/i.test(v) ? 'admin' : ''];
+    return [String(v).trim()];
+  }
+  async function importExcel(file, staff, done) {
+    let rows;
+    try {
+      await busy(loadXlsx);
+      const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+      const sh = wb.Sheets['ข้อมูลบุคลากร'] || wb.Sheets[wb.SheetNames[0]];
+      rows = XLSX.utils.sheet_to_json(sh, { header: 1, raw: true, defval: '' });
+    } catch (e) { return toast(e.message && /โหลด/.test(e.message) ? e.message : 'อ่านไฟล์ไม่ได้ กรุณาใช้ไฟล์ .xlsx จากแบบฟอร์ม', true); }
+    // หาแถวหัวตาราง: แถวแรก (ใน 10 แถว) ที่มีคอลัมน์ "ชื่อ"
+    const hi = rows.slice(0, 10).findIndex(r => r.some(c => XL_MAP.get(xlKey(c)) === 'firstName'));
+    if (hi < 0) return toast('ไม่พบหัวคอลัมน์ "ชื่อ" ในไฟล์ กรุณาใช้แบบฟอร์มของระบบ', true);
+    const cols = rows[hi].map(c => XL_MAP.get(xlKey(c)) || null);
+    const byId = new Map(staff.map(s => [s.id, s])), byName = new Map(staff.map(s => [String(s.firstName).trim(), s]));
+    let nextNo = Math.max(0, ...staff.map(s => Number(String(s.id).replace(/\D/g, '')) || 0));
+    const seen = new Set(), items = [];
+    rows.slice(hi + 1).forEach((r, ri) => {
+      const raw = {}; cols.forEach((k, ci) => { if (k && raw[k] === undefined) raw[k] = xlCell(r[ci]); });
+      if (!Object.values(raw).some(Boolean)) return;
+      const it = { row: hi + ri + 2, data: {}, warn: [], name: [raw.prefix, raw.firstName, raw.lastName].filter(Boolean).join(' ') };
+      items.push(it);
+      if (/ตัวอย่าง/.test(raw.firstName + raw.lastName)) { it.skip = 'แถวตัวอย่าง'; return; }
+      if (!raw.firstName) { it.skip = 'ไม่มีชื่อ'; return; }
+      const fn = raw.firstName.trim();
+      if (seen.has(fn)) { it.skip = 'ชื่อซ้ำกับแถวก่อนหน้าในไฟล์ (ชื่อใช้เป็นชื่อผู้ใช้ ต้องไม่ซ้ำ)'; return; }
+      seen.add(fn);
+      const old = (raw.id && byId.get(raw.id)) || byName.get(fn);
+      Object.keys(raw).forEach(k => { if (k === 'id') return; const [val, w] = xlNorm(k, raw[k]); if (w) it.warn.push(w); if (val !== '' || (!old && k !== 'role')) it.data[k] = val; });
+      if (old) {
+        it.data.id = old.id; it.old = old;
+        if (raw.id && old.id !== raw.id) it.warn.push('รหัสในไฟล์ไม่ตรง ใช้รหัสเดิมในระบบ ' + old.id);
+        if (String(old.firstName).trim() !== fn) { it.skip = `รหัส ${old.id} ในระบบเป็นของ ${fullName(old)}`; return; }
+      } else {
+        it.data.id = raw.id && !byId.has(raw.id) && /^[A-Za-z0-9_-]+$/.test(raw.id) ? raw.id : 'S' + String(++nextNo).padStart(3, '0');
+        if (!it.data.phone) it.warn.push('ไม่มีเบอร์โทร จะยังไม่ได้สร้างบัญชีเข้าสู่ระบบ');
+      }
+    });
+    if (!items.length) return toast('ไม่พบข้อมูลบุคลากรใต้หัวคอลัมน์', true);
+    const go = items.filter(i => !i.skip), nNew = go.filter(i => !i.old).length, nUp = go.length - nNew;
+    const m = modal({
+      title: 'ตรวจข้อมูลก่อนนำเข้าจาก Excel', size: 'lg',
+      body: `<p style="margin:0 0 .6rem">ไฟล์ <b>${esc(file.name)}</b> · เพิ่มใหม่ <b>${nNew}</b> คน · อัปเดตคนเดิม <b>${nUp}</b> คน${items.length - go.length ? ` · <span style="color:var(--bad)">ข้าม ${items.length - go.length} แถว</span>` : ''}</p>
+        <p class="small muted" style="margin:0 0 .8rem">คนเดิมเทียบจากชื่อ (หรือรหัส) ช่องที่เว้นว่างในไฟล์จะไม่ลบข้อมูลเดิม · คนใหม่ได้บัญชีอัตโนมัติ (ชื่อผู้ใช้ = ชื่อ, รหัสผ่าน = เบอร์โทร)</p>
+        <div class="table-wrap"><table><thead><tr><th>แถว</th><th>ชื่อ-สกุล</th><th>ตำแหน่ง</th><th>เบอร์โทร</th><th>ผล</th></tr></thead><tbody>
+        ${items.map(i => `<tr><td class="num muted">${i.row}</td><td><b>${esc(i.name || '—')}</b></td><td class="small">${esc(i.data.position || (i.old && i.old.position) || '')}</td><td class="num">${esc(i.data.phone || (i.old && i.old.phone) || '—')}</td>
+          <td>${i.skip ? `<span class="chip bad">ข้าม</span> <span class="small">${esc(i.skip)}</span>` : `<span class="chip ${i.old ? 'ink' : 'good'}">${i.old ? 'อัปเดต' : 'เพิ่มใหม่'}</span>`}${i.warn.length ? `<div class="small" style="color:var(--warn)">${i.warn.map(esc).join(' · ')}</div>` : ''}</td></tr>`).join('')}
+        </tbody></table></div>`,
+      foot: `<button class="btn" data-close>ยกเลิก</button><button class="btn primary" id="xl-ok" ${go.length ? '' : 'disabled'}>นำเข้า ${go.length} คน</button>`
+    });
+    $('#xl-ok', m.el).onclick = async () => {
+      let d; try { d = await busy(() => api('importStaff', { list: go.map(i => i.data) })); } catch (e) { return; }
+      m.close();
+      modal({ title: 'นำเข้าเรียบร้อย', size: 'sm', body: `<p style="margin:0">เพิ่มใหม่ ${d.added || 0} คน · อัปเดต ${d.updated || 0} คน · สร้างบัญชีเข้าสู่ระบบ ${d.created || 0} คน${d.pending ? ` · ยังไม่มีบัญชี ${d.pending} คน` : ''}</p>
+        ${d.warnings && d.warnings.length ? `<ul class="small" style="margin:.6rem 0 0;padding-left:1.2rem">${d.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}`, foot: '<button class="btn primary" data-close>ตกลง</button>' });
+      done && done();
     };
   }
 
