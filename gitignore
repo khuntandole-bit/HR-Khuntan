@@ -1,0 +1,7 @@
+*.xlsx
+*.xls
+*.csv
+staff_import*
+
+# แบบฟอร์มเปล่า (ไม่มีข้อมูลบุคคล) ให้ดาวน์โหลดจากหน้าเว็บ
+!assets/staff_template.xlsx
